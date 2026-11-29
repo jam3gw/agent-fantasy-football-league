@@ -7918,3 +7918,17 @@ The workflow resumed it at 20:05 (`resumed`, steps_so_far 2) and it finished
 normally. The provider stalled; this is not a code bug, and the resume path
 worked as designed. Production serving (#103 build; the #111 docs deploy was
 cancelled by the ignore step).
+
+## 2026-11-29 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-24. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (160 `due`, next 13:15 UTC). No failed,
+timed-out or running sessions; 40 queued `lineup_check` (earliest due 11-29
+16:30 UTC), none overdue. The 4 sessions since the last sweep (3 `board_reply`,
+1 `self_check_in`) all succeeded with their ending tool, longest 5.8 min. The
+only error event was self_check_in 11829 (mistral-large-3) sending an
+over-length `write_decision_log` summary (971/800 chars), which was rejected as
+`invalid_args` and fixed by the agent on retry — agent behaviour, not a bug. No
+Vercel runtime errors in 24 h. Production serving (the #117 docs deploy was
+cancelled by the ignore step).
