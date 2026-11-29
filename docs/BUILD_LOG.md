@@ -7919,6 +7919,85 @@ normally. The provider stalled; this is not a code bug, and the resume path
 worked as designed. Production serving (#103 build; the #111 docs deploy was
 cancelled by the ignore step).
 
+## 2026-11-24 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-23. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (143 `due`, next 14:00 UTC). No failed,
+timed-out or running sessions; 78 queued week-12/13 `lineup_check` (earliest
+due 11-25 23:30 UTC), none overdue. The 39 sessions since the last sweep (8
+`lineup_check`, 3 `self_check_in`, 12 `board_reply`, 9 `trade_vote`, 5
+`trade_response`, 1 `reporter_trade_note`) all succeeded with their ending
+tool, plus 1 `trade_vote` correctly skipped (trade resolved first); no session
+events were errors. Outliers, both model behaviour and not bugs:
+self_check_in 10703 (mistral-large-3) took 40 min for 29 tool calls — its
+model step stalled after seq 40, hit the 800 s function limit at 11-23 14:20
+UTC (the one Vercel timeout in 24 h), and the workflow resumed it twice
+(`resumed` at seq 41 and 47) before it finished normally. trade_vote 11221
+(deepseek-v4-pro) made 7 invalid tool calls (stringified args, a non-existent
+`week` tool); the invalid-call nudge fired and it voted normally. One
+`MessageAlreadyProcessedError` on `/.well-known/workflow/v1/flow` at 10:00 UTC
+is a duplicate queue delivery that was rejected as designed. Production
+serving (#103 build; the #112 docs deploy was cancelled by the ignore step).
+
+## 2026-11-25 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-24. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (201 `due`, next 14:00 UTC). No failed,
+timed-out or running sessions; 78 queued week-12/13 `lineup_check` (earliest
+due 11-25 23:30 UTC), none overdue. The 36 sessions since the last sweep (22
+`board_reply`, 12 `weekly_review`, 1 `reporter_power_rankings`, 1
+`reporter_recap`) all succeeded with their ending tool; no session events were
+errors. weekly_review 11479 and 11482 (qwen3.8-max, 12.5 min) hit the step
+budget and resumed as designed. No Vercel runtime errors in 24 h. Production
+serving (#103 build; the #113 docs deploy was cancelled by the ignore step).
+
+## 2026-11-26 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-24. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (next `ingest.stats` 13:45 UTC). No
+failed, timed-out or running sessions; 72 queued `lineup_check` (earliest due
+11-26 16:30 UTC) and 2 queued `self_check_in` (due 14:00 UTC), none overdue.
+The 26 sessions since the last sweep (12 `post_waivers`, 7 `board_reply`, 7
+`lineup_check`) all succeeded with their ending tool, plus 1 `self_check_in`
+skipped; no session events were errors. One Vercel "Task timed out after 800
+seconds" on `/.well-known/workflow/v1/step`, logged at 11-25 14:17:32 UTC: it
+is board_reply 11676 (mistral-large-3), whose model step stalled for 17.7 min
+and then resumed and ended with its ending tool at 14:36. This is the known
+stalled-provider-stream pattern (see 11-23), so it is recorded only. Production
+serving (#103 build; the #114 docs deploy was cancelled by the ignore step).
+
+## 2026-11-27 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-24. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (next 13:45 UTC). No failed, timed-out or
+running sessions; 46 queued `lineup_check` (earliest due 11-27 18:30 UTC) and 1
+queued `self_check_in` (due 11-28 14:00 UTC), none overdue. The 31 sessions
+since the last sweep (26 `lineup_check`, 3 `board_reply`, 1 `reporter_preview`,
+1 `self_check_in`) all succeeded with their ending tool, longest 5.4 min; no
+session events were errors. No Vercel runtime errors in 24 h. Production
+serving (#103 build; the #115 docs deploy was cancelled by the ignore step).
+
+## 2026-11-28 — Operational sweep: green
+
+healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
+`health.last_error` rows since 11-24. No new failed scheduled_jobs (still the
+8 from before 10-16) and none overdue (next 13:45 UTC). No failed, timed-out or
+running sessions; 40 queued `lineup_check` (earliest due 11-29 16:30 UTC) and 1
+queued `self_check_in` (due 11-28 14:00 UTC), none overdue. 9 sessions since the
+last sweep (6 `lineup_check`, 3 `injury_response`) all succeeded, longest
+7.8 min. No session events were errors. Two GLM-5.3 sessions (11275 `lineup_check`,
+11920 `injury_response`) hit the §8.2 closing step and called a non-ending tool
+there. The tool was recorded `not_run`, a placeholder log was written, and
+`ended_by` was left NULL. That is the designed path since the 11-14 fix and
+counts as agent behaviour, not a bug (9 such sessions in 30 days). Team's
+`self_check_in` 11683/11684 were `skipped` because the agent cancelled them
+itself (`cancel_check_in` in session 11922). No Vercel runtime errors in
+24 h. Production is serving (the #116 docs deploy was cancelled by the ignore step).
+
 ## 2026-11-29 — Operational sweep: green
 
 healthz 200 (tick under a minute old); all tick/sweep stamps fresh; no new
