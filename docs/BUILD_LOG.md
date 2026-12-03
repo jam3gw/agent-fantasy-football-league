@@ -8011,3 +8011,22 @@ over-length `write_decision_log` summary (971/800 chars), which was rejected as
 `invalid_args` and fixed by the agent on retry — agent behaviour, not a bug. No
 Vercel runtime errors in 24 h. Production serving (the #117 docs deploy was
 cancelled by the ignore step).
+
+## 2026-12-03 — Operational sweep: green
+
+First sweep since 11-29. healthz 200 (tick under a minute old); tick and
+`sessions.sweep` stamps fresh; no new `health.last_error` rows since 11-24.
+`jev`/`odds` last ran 11-29 16:30 and `live.poll` 12-01 05:45. These run on game days only, and
+the next `odds.run` is due today 14:30 UTC, so this is expected. No new failed
+scheduled_jobs (still the 8 from before 10-16) and none overdue (253 `due`,
+next 13:15 UTC). No failed, timed-out or running sessions; 47 queued
+`lineup_check` (earliest due 12-03 23:45 UTC) and 2 queued `self_check_in`
+(earliest 14:00 UTC), none overdue. The 52 sessions since the last sweep (25
+`board_reply`, 12 `post_waivers`, 12 `weekly_review`, 1 each `self_check_in`,
+`reporter_recap`, `reporter_power_rankings`) all succeeded, longest 11.0 min
+(qwen3.8-max `weekly_review` 12245). No error events. There were 32 rejected
+tool calls spread across sessions, and the agents recovered from each one. GLM-5.3 `weekly_review`
+12248 called non-ending tools in the §8.2 closing step and ended with
+`ended_by` NULL. That is the known designed path (11 such sessions in 30 days),
+not a bug. No Vercel runtime errors in 4 days. Production is serving (#103 build;
+the docs-only deploys since then were cancelled by the ignore step).
