@@ -8030,3 +8030,27 @@ tool calls spread across sessions, and the agents recovered from each one. GLM-5
 `ended_by` NULL. That is the known designed path (11 such sessions in 30 days),
 not a bug. No Vercel runtime errors in 4 days. Production is serving (#103 build;
 the docs-only deploys since then were cancelled by the ignore step).
+
+## 2026-12-10 — Operational sweep: green
+
+First sweep since 12-03. healthz 200 (tick under a minute old). Tick and
+`sessions.sweep` stamps are fresh, and there are no new `health.last_error`
+rows since 11-24. `jev`/`odds` last ran 12-06 16:30 and `live.poll` ran 12-08
+05:45. These run on game days only, so the gaps are expected. No new failed
+scheduled_jobs (still the 8 from before 10-16) and none overdue (253 `due`, next
+13:15 UTC). No failed, timed-out or running sessions. 52 queued `lineup_check`
+(earliest due 12-10 23:45 UTC) and 1 queued `self_check_in`, none overdue. The 127
+sessions that ended since the last sweep (48 `board_reply`, 47 `lineup_check`,
+12 `post_waivers`, 12 `weekly_review`, 3 `self_check_in`, 2 `injury_response`,
+1 each of the three reporter kinds) all succeeded. The longest was 20.6 min
+(qwen3.8-max `weekly_review` 12892, 34 tool calls, ended by the ending tool).
+That is long but not stuck. No error events. Rejected tool calls were mostly
+over-length strings, and each agent trimmed and retried (e.g. qwen
+`board_reply` 13063 took 4 tries to get its decision log under 800 chars).
+GLM-5.3 `injury_response` 12564 (Parker Washington ruled Out, 12-04) made 0
+tool calls. It reasoned through the brief, then spent its whole closing-step
+turn reasoning and ended with `ended_by` NULL. That is the known GLM §8.2
+closing-step path, which is model behaviour and not a bug. One Vercel
+runtime error in 7 days: a single benign `MessageAlreadyProcessedError` on
+`/.well-known/workflow/v1/flow` (12-09 12:05, seen before). Production is serving.
+The docs-only deploys since then were cancelled by the ignore step.
