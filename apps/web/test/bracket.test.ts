@@ -127,4 +127,35 @@ describe("buildBracket", () => {
     expect(done.championTeamId).toBe(102);
     expect(done.rounds[2]!.games[0]!.state).toBe("final");
   });
+
+  it("a tied playoff game goes to the higher seed, as the engine records it", () => {
+    const b = buildBracket({
+      seeds: SEEDS,
+      standingsOrder: ORDER,
+      playoffMatchups: [
+        // 3 v 6 tied: the engine stores the higher seed (3) as the winner.
+        row(15, 1, 103, 106, { final: true, homePoints: 100, awayPoints: 100, winnerTeamId: 103 }),
+        row(15, 1, 104, 105, { final: true, homePoints: 90, awayPoints: 95, winnerTeamId: 105 }),
+      ],
+      playoffStartWeek: START,
+      playoffTeams: 6,
+    });
+    expect(b.rounds[0]!.games[0]!.winnerTeamId).toBe(103);
+    // Winners 3 and 5: seed 1 plays 5 (the lowest left), seed 2 plays 3.
+    expect(b.rounds[1]!.games.map((g) => [ids(g.top), ids(g.bottom)])).toEqual([
+      [101, 105],
+      [102, 103],
+    ]);
+  });
+
+  it("a negative score still counts as a game under way", () => {
+    const b = buildBracket({
+      seeds: SEEDS,
+      standingsOrder: ORDER,
+      playoffMatchups: [row(15, 1, 103, 106, { homePoints: 0, awayPoints: -1 }), row(15, 1, 104, 105)],
+      playoffStartWeek: START,
+      playoffTeams: 6,
+    });
+    expect(b.rounds[0]!.games.map((g) => g.state)).toEqual(["live", "upcoming"]);
+  });
 });

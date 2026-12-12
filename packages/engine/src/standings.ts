@@ -3,7 +3,7 @@
  * Standings are computed on demand from final matchups — there is no
  * standings table.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, lte } from "drizzle-orm";
 import type { Clock } from "@league/shared";
 import type { EngineDb } from "./db/index.ts";
 import { matchups, teams } from "./db/schema.ts";
@@ -192,6 +192,18 @@ export async function seedPlayoffs(db: EngineDb, clock: Clock): Promise<EngineRe
       .where(and(eq(matchups.week, startWeek), eq(matchups.isPlayoff, true)));
     if (existing.length > 0) return ok({ seeds: await getPlayoffSeeds(tx) });
 
+    // The regular season must be over (§3.7, §9.1). Seeding eliminates six
+    // teams, which stops their agents, so it must never run while a
+    // regular-season game is still to be played — not from a hand-run
+    // `week.plan` either. The workflow path only reaches here after week 14
+    // finalizes; this makes that a rule rather than a habit.
+    const regular = await tx
+      .select({ final: matchups.final })
+      .from(matchups)
+      .where(and(eq(matchups.isPlayoff, false), lte(matchups.week, settings.regularSeasonEndWeek)));
+    if (regular.some((m) => !m.final))
+      return fail("bad_status", "the regular season is not over: a regular-season matchup is not final");
+
     const standings = await computeStandings(tx);
     const qualifiers = standings.slice(0, settings.playoffTeams);
     if (qualifiers.length < settings.playoffTeams)
@@ -248,7 +260,8 @@ export async function seedPlayoffs(db: EngineDb, clock: Clock): Promise<EngineRe
 /**
  * Create the next playoff round from the finalized previous one (§3.7).
  * After week 15: seed 1 plays the lowest remaining seed, seed 2 the other.
- * After week 16: the final. Losers are eliminated. Idempotent.
+ * After week 16: the final. After week 17: the final's loser is eliminated.
+ * Losers are eliminated. Idempotent.
  */
 export async function advancePlayoffs(
   db: EngineDb,
@@ -259,7 +272,21 @@ export async function advancePlayoffs(
     const settings = await getSettings(tx);
     const seeds = await getPlayoffSeeds(tx);
     const nextWeek = completedWeek + 1;
-    if (nextWeek > settings.playoffStartWeek + 2) return ok({ created: 0 });
+    const finalWeek = settings.playoffStartWeek + 2;
+    if (completedWeek === finalWeek) {
+      // The final is over: its loser has no playoff matchup left either, so
+      // it is eliminated like every other loser (§6 `eliminated`). Idempotent.
+      const final = await tx
+        .select()
+        .from(matchups)
+        .where(and(eq(matchups.week, finalWeek), eq(matchups.isPlayoff, true)));
+      const m = final[0];
+      if (!m || !m.final || m.winnerTeamId === null) return fail("bad_status", `week ${finalWeek} final is not final`);
+      const loser = m.winnerTeamId === m.homeTeamId ? m.awayTeamId : m.homeTeamId;
+      await tx.update(teams).set({ eliminated: true }).where(eq(teams.id, loser));
+      return ok({ created: 0 });
+    }
+    if (nextWeek > finalWeek) return ok({ created: 0 });
 
     const existing = await tx
       .select()

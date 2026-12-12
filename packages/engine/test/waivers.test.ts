@@ -773,6 +773,21 @@ describe("runWaivers (§7.2)", () => {
     expect(rostered.map((e) => [e.teamId, e.playerId])).toEqual([[ids[1]!, p]]);
   });
 
+  it("fails the claims of a team that is both paused and eliminated, rather than holding them", async () => {
+    await seedLeague(db);
+    const ids = await seedTeams(db);
+    const clock = runClock();
+    const p = await makePlayer(db, { playerId: "heldp", waiverUntil: PAST_WU, nflTeam: "NO" });
+    await submitWaiverClaims(db, clock, ids[0]!, [{ addPlayerId: p, priority: 1 }]);
+    await db.update(teams).set({ eliminated: true, paused: true }).where(eq(teams.id, ids[0]!));
+
+    const r = await runWaivers(db, clock, RUN_AT);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.summary.results).toMatchObject([{ teamId: ids[0]!, status: "failed", failureReason: "team_eliminated" }]);
+    expect(await waiverUntilOf(p)).toBeNull();
+  });
+
   it("clears unclaimed players whose waiver_until has passed, leaving future windows alone", async () => {
     await seedLeague(db);
     await seedTeams(db);

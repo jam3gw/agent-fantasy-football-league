@@ -641,6 +641,9 @@ export async function startQueuedSessions(
   const eliminatedTeams = new Set(
     (await database.select({ id: teams.id }).from(teams).where(eq(teams.eliminated, true))).map((t) => t.id),
   );
+  // After the final (`phase = complete`) no team has a matchup left, the
+  // champion included, so every team's queued session is retired the same way.
+  const seasonOver = (await getSettings(database)).phase === "complete";
 
   // §8.10: a check-in the agent booked itself goes last, always. It must never
   // take the slot a lineup check needs before kickoff — the league's own
@@ -671,10 +674,14 @@ export async function startQueuedSessions(
       continue;
     }
 
-    if (session.teamId !== null && eliminatedTeams.has(session.teamId) && !COMMISSIONER_KINDS.has(session.kind)) {
+    if (
+      session.teamId !== null &&
+      (seasonOver || eliminatedTeams.has(session.teamId)) &&
+      !COMMISSIONER_KINDS.has(session.kind)
+    ) {
       const rows = await database
         .update(sessions)
-        .set({ status: "skipped", error: "team_eliminated", endedAt: now, updatedAt: now })
+        .set({ status: "skipped", error: seasonOver ? "season_over" : "team_eliminated", endedAt: now, updatedAt: now })
         .where(and(eq(sessions.id, session.id), eq(sessions.status, "queued")))
         .returning({ id: sessions.id });
       if (rows.length > 0) expired++;

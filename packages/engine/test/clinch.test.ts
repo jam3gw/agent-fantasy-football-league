@@ -138,6 +138,61 @@ describe("computeClinches — the loose bound for many games left", () => {
   });
 });
 
+describe("computeClinches — against every outcome and every tiebreak order", () => {
+  it("never shows a mark that some result of the remaining games breaks", () => {
+    let seed = 11;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed / 2 ** 31;
+    };
+    const rank = (r: number) => (r === 1 ? 3 : r <= 2 ? 2 : r <= 6 ? 1 : -1);
+    for (let trial = 0; trial < 40; trial++) {
+      // 8 teams, 6 played, 4 games left; small enough to enumerate here.
+      const n = 8;
+      const rec = Array.from({ length: n }, (_, i) => {
+        const wins = Math.floor(rand() * 7);
+        return { teamId: i + 1, wins, losses: 6 - wins, ties: 0 };
+      });
+      const order = Array.from({ length: n }, (_, i) => i + 1).sort(() => rand() - 0.5);
+      const games: Array<[number, number]> = [
+        [order[0]!, order[1]!],
+        [order[2]!, order[3]!],
+        [order[4]!, order[5]!],
+        [order[6]!, order[7]!],
+      ];
+      const marks = computeClinches(rec, games, { playoffTeams: 6, byeTeams: 2 });
+      for (let o = 0; o < 3 ** games.length; o++) {
+        const pts = new Map(rec.map((r) => [r.teamId, 2 * r.wins]));
+        let code = o;
+        for (const [h, a] of games) {
+          const k = code % 3;
+          code = Math.floor(code / 3);
+          if (k === 0) pts.set(h, pts.get(h)! + 2);
+          else if (k === 1) pts.set(a, pts.get(a)! + 2);
+          else {
+            pts.set(h, pts.get(h)! + 1);
+            pts.set(a, pts.get(a)! + 1);
+          }
+        }
+        // Any tiebreak order is possible: try several.
+        for (let t = 0; t < 4; t++) {
+          const tb = new Map(rec.map((r) => [r.teamId, rand()]));
+          const final = [...pts.keys()].sort((x, y) => pts.get(y)! - pts.get(x)! || tb.get(y)! - tb.get(x)!);
+          final.forEach((teamId, i) => {
+            const mark = marks.get(teamId)!;
+            const got = rank(i + 1);
+            if (mark === "out") expect(got, `team ${teamId}`).toBe(-1);
+            else if (mark !== "alive") {
+              const need = mark === "top_seed" ? 3 : mark === "bye" ? 2 : 1;
+              expect(got, `team ${teamId} ${mark}`).toBeGreaterThanOrEqual(need);
+            }
+          });
+        }
+      }
+    }
+  });
+});
+
 describe("leagueClinches", () => {
   let db: TestDb;
   let close: () => Promise<void>;

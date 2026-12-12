@@ -405,7 +405,8 @@ export async function runWaivers(
     // like a paused team's, they would keep the player on waivers (the
     // clearing step below spares a player with a pending claim) for the rest
     // of the season, out of reach of the teams still playing.
-    const eliminated = new Set(teamRows.filter((t) => t.eliminated && !t.paused).map((t) => t.id));
+    // A pause does not save them: a team both paused and eliminated is still out.
+    const eliminated = new Set(teamRows.filter((t) => t.eliminated).map((t) => t.id));
     for (const c of eligible) {
       if (eliminated.has(c.teamId)) finalStatus.set(c.id, { status: "failed", failureReason: "team_eliminated" });
     }

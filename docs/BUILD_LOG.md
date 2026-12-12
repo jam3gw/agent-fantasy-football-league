@@ -8101,3 +8101,31 @@ window. Rendered locally against a copy of the production teams and
 matchups (local Postgres, not a Neon branch), then with `seedPlayoffs` and
 both `advancePlayoffs` rounds run on that copy: projected, seeded with live
 points, and finished with a champion all render correctly.
+
+Review (fresh-context reviewer, same day). No fault in the clinch algorithm:
+it brute-forced 3,077 marks over every outcome and random tiebreak orders
+with no violation; 10 games take 78 ms, 6 take 5 ms. Findings fixed:
+
+1. A team both paused and eliminated kept its waiver claims (held as paused).
+   Now they fail too.
+2. `/admin` "run now" for an eliminated team with a non-manual kind logged
+   and published a `session_run_now` for a session that was never created.
+   Now it says why nothing was queued, and logs nothing.
+3. With the seeding moved first, a throw in it would also have skipped the
+   week's bookings. Now the bookings always run, the failure goes to
+   `/admin/health` (`playoffs`), and the step re-throws so it retries.
+4. `seedPlayoffs()` had no check that the regular season was over; a hand-run
+   `week.plan` for week 15 could have eliminated six teams mid-season. It
+   now refuses while any regular-season matchup is not final.
+5. The final's loser was never marked eliminated, and both finalists could
+   still get board replies and injury sessions after the season. Week 18's
+   plan now eliminates the loser, and `phase = complete` stops every team's
+   sessions (retired as `season_over`); the reporter keeps running.
+
+Tests added for each, plus: `planWeek` at the playoff start (only the six
+qualifiers get lineup checks; nobody is eliminated while a week-14 game is
+open), a clinch check against every outcome and tiebreak order, a tied
+playoff game in the bracket. Not changed: tick metrics count eliminated
+retirements under `expired`, and a failed session of an eliminated team is
+offered to `retry` for up to an hour (each try is refused); both are cheap
+and bounded.

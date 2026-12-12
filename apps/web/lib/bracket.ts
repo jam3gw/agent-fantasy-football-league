@@ -67,7 +67,8 @@ const ROUND_TITLE: Record<1 | 2 | 3, string> = { 1: "First round", 2: "Semifinal
 
 function stateOf(m: BracketMatchupRow): GameState {
   if (m.final) return "final";
-  if ((m.homePoints ?? 0) > 0 || (m.awayPoints ?? 0) > 0) return "live";
+  // Any score on the board, negative included (a D/ST can go below zero).
+  if ((m.homePoints ?? 0) !== 0 || (m.awayPoints ?? 0) !== 0) return "live";
   return "upcoming";
 }
 

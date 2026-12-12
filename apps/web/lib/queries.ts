@@ -59,7 +59,7 @@ export async function clinches(rows?: StandingsRow[]): Promise<Map<number, Clinc
 
 /** Every playoff matchup, oldest round first (§3.7). */
 export async function playoffMatchups() {
-  return db().select().from(matchups).where(eq(matchups.isPlayoff, true));
+  return db().select().from(matchups).where(eq(matchups.isPlayoff, true)).orderBy(matchups.week, matchups.id);
 }
 
 export async function weekMatchups(week: number) {
