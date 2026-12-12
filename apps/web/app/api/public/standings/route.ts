@@ -4,7 +4,7 @@
  * cached in Next 16, so every call reflects the live database.
  */
 import { eq } from "drizzle-orm";
-import { computeStandings, leagueSettings, teams } from "@league/engine";
+import { computeStandings, leagueClinches, leagueSettings, teams } from "@league/engine";
 import { db } from "../../../../lib/db";
 import { publicJson, rateLimitResponse } from "../../../../lib/rateLimit";
 
@@ -17,6 +17,9 @@ export async function GET(request: Request): Promise<Response> {
   const byId = new Map(teamRows.map((t) => [t.id, t]));
   // computeStandings needs the settings singleton; an un-seeded database has none.
   const rows = settings ? await computeStandings(db()) : [];
+  // Display only (§3.7): "out" means the team cannot reach a playoff place,
+  // not that it has stopped playing. `eliminated` is the engine's flag.
+  const marks = settings ? await leagueClinches(db(), rows) : new Map();
 
   return publicJson({
     season: settings?.season ?? null,
@@ -37,6 +40,8 @@ export async function GET(request: Request): Promise<Response> {
         winPct: r.winPct,
         pointsFor: r.pointsFor,
         pointsAgainst: r.pointsAgainst,
+        clinch: marks.get(r.teamId) ?? "alive",
+        eliminated: team?.eliminated ?? false,
       };
     }),
   });

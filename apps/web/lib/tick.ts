@@ -16,6 +16,7 @@ import {
   expireAllProposedAtDeadline,
   expireOffers,
   gameStartWaivers,
+  COMMISSIONER_KINDS,
   getSettings,
   health,
   nflGames,
@@ -633,6 +634,16 @@ export async function startQueuedSessions(
   const pausedTeams = new Set(
     (await database.select({ id: teams.id }).from(teams).where(eq(teams.paused, true))).map((t) => t.id),
   );
+  // §9.1: an eliminated team gets no sessions. Unlike a pause, elimination is
+  // for good, so its queued sessions are retired rather than held: the lineup
+  // checks and the check-ins it booked before the round that knocked it out
+  // would otherwise run (and cost) for a team with no matchup left.
+  const eliminatedTeams = new Set(
+    (await database.select({ id: teams.id }).from(teams).where(eq(teams.eliminated, true))).map((t) => t.id),
+  );
+  // After the final (`phase = complete`) no team has a matchup left, the
+  // champion included, so every team's queued session is retired the same way.
+  const seasonOver = (await getSettings(database)).phase === "complete";
 
   // §8.10: a check-in the agent booked itself goes last, always. It must never
   // take the slot a lineup check needs before kickoff — the league's own
@@ -657,6 +668,20 @@ export async function startQueuedSessions(
       const rows = await database
         .update(sessions)
         .set({ status: "skipped", endedBy: "deadline", endedAt: now, updatedAt: now })
+        .where(and(eq(sessions.id, session.id), eq(sessions.status, "queued")))
+        .returning({ id: sessions.id });
+      if (rows.length > 0) expired++;
+      continue;
+    }
+
+    if (
+      session.teamId !== null &&
+      (seasonOver || eliminatedTeams.has(session.teamId)) &&
+      !COMMISSIONER_KINDS.has(session.kind)
+    ) {
+      const rows = await database
+        .update(sessions)
+        .set({ status: "skipped", error: seasonOver ? "season_over" : "team_eliminated", endedAt: now, updatedAt: now })
         .where(and(eq(sessions.id, session.id), eq(sessions.status, "queued")))
         .returning({ id: sessions.id });
       if (rows.length > 0) expired++;

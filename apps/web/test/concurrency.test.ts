@@ -15,6 +15,7 @@ import {
   getSettings,
   health,
   initLeagueSettings,
+  leagueSettings,
   scheduledJobs,
   sessionEvents,
   sessions,
@@ -868,5 +869,118 @@ describe("§4.3 — a paused team runs nothing", () => {
     expect(result.expired).toBe(1);
     expect((await db.select().from(sessions).where(eq(sessions.id, rows[0]!.id)))[0]!.status).toBe("skipped");
     expect(started).toEqual([rows[1]!.id]);
+  });
+});
+
+describe("§9.1 — an eliminated team gets no sessions", () => {
+  it("retires an eliminated team's queued sessions and starts the rest", async () => {
+    const teamIds = await twelveTeams();
+    const ids = await bookTwelve(teamIds.slice(0, 3), new Date("2026-11-08T18:00:00Z"));
+    await db.update(teams).set({ eliminated: true }).where(eq(teams.id, teamIds[0]!));
+
+    const started: number[] = [];
+    const result = await startQueuedSessions(db, clock, async (id) => {
+      started.push(id);
+    });
+
+    expect(started.sort()).toEqual([ids[1]!, ids[2]!].sort());
+    expect(result.expired).toBe(1);
+    const row = (await db.select().from(sessions).where(eq(sessions.id, ids[0]!)))[0]!;
+    expect(row.status).toBe("skipped");
+    expect(row.error).toBe("team_eliminated");
+  });
+
+  it("retires a far-future check-in the agent booked before it was knocked out", async () => {
+    const teamIds = await twelveTeams();
+    const rows = await db
+      .insert(sessions)
+      .values({
+        teamId: teamIds[0]!,
+        kind: "self_check_in" as const,
+        trigger: "check_in",
+        idempotencyKey: "ci",
+        modelId: "m/1",
+        status: "queued" as const,
+        context: { due_at: "2026-11-20T15:00:00.000Z", deadline_at: "2026-11-20T16:00:00.000Z", week: 10 },
+      })
+      .returning({ id: sessions.id });
+    await db.update(teams).set({ eliminated: true }).where(eq(teams.id, teamIds[0]!));
+    await startQueuedSessions(db, clock, async () => {});
+    expect((await db.select().from(sessions).where(eq(sessions.id, rows[0]!.id)))[0]!.status).toBe("skipped");
+  });
+
+  it("still runs a commissioner's manual session for an eliminated team", async () => {
+    const teamIds = await twelveTeams();
+    const rows = await db
+      .insert(sessions)
+      .values({
+        teamId: teamIds[0]!,
+        kind: "manual" as const,
+        trigger: "admin",
+        idempotencyKey: "man",
+        modelId: "m/1",
+        status: "queued" as const,
+        context: { deadline_at: "2026-11-08T18:00:00.000Z", week: 10 },
+      })
+      .returning({ id: sessions.id });
+    await db.update(teams).set({ eliminated: true }).where(eq(teams.id, teamIds[0]!));
+    const started: number[] = [];
+    await startQueuedSessions(db, clock, async (id) => {
+      started.push(id);
+    });
+    expect(started).toEqual([rows[0]!.id]);
+  });
+
+  it("createSession books nothing for an eliminated team, except the commissioner's kinds", async () => {
+    const teamIds = await twelveTeams();
+    await db.update(teams).set({ eliminated: true }).where(eq(teams.id, teamIds[0]!));
+    const settings = await getSettings(db);
+    const base = {
+      teamId: teamIds[0]!,
+      trigger: "test",
+      modelId: "m/1",
+      dueAt: clock.now(),
+      now: clock.now(),
+    };
+    expect(await createSession(db, settings, { ...base, kind: "board_reply", idempotencyKey: "a" })).toBeNull();
+    expect(await createSession(db, settings, { ...base, kind: "lineup_check", idempotencyKey: "b" })).toBeNull();
+    expect(await createSession(db, settings, { ...base, kind: "manual", idempotencyKey: "c" })).not.toBeNull();
+    // A team still playing is unaffected.
+    expect(
+      await createSession(db, settings, { ...base, teamId: teamIds[1]!, kind: "board_reply", idempotencyKey: "d" }),
+    ).not.toBeNull();
+    expect(await db.select().from(sessions)).toHaveLength(2);
+  });
+
+  it("retires a paused team's sessions too once it is eliminated: elimination is for good", async () => {
+    const teamIds = await twelveTeams();
+    const ids = await bookTwelve(teamIds.slice(0, 1), new Date("2026-11-08T18:00:00Z"));
+    await db.update(teams).set({ eliminated: true, paused: true }).where(eq(teams.id, teamIds[0]!));
+    await startQueuedSessions(db, clock, async () => {});
+    expect((await db.select().from(sessions).where(eq(sessions.id, ids[0]!)))[0]!.status).toBe("skipped");
+  });
+
+  it("after the final, retires every team's queued session and books none, the champion's included", async () => {
+    const teamIds = await twelveTeams();
+    const ids = await bookTwelve(teamIds.slice(0, 2), new Date("2026-11-08T18:00:00Z"));
+    await db.update(leagueSettings).set({ phase: "complete" });
+    const started: number[] = [];
+    const result = await startQueuedSessions(db, clock, async (id) => {
+      started.push(id);
+    });
+    expect(started).toEqual([]);
+    expect(result.expired).toBe(2);
+    for (const id of ids) {
+      const row = (await db.select().from(sessions).where(eq(sessions.id, id)))[0]!;
+      expect([row.status, row.error]).toEqual(["skipped", "season_over"]);
+    }
+    const settings = await getSettings(db);
+    const base = { teamId: teamIds[2]!, trigger: "t", modelId: "m/3", dueAt: clock.now(), now: clock.now() };
+    expect(await createSession(db, settings, { ...base, kind: "board_reply", idempotencyKey: "x" })).toBeNull();
+    expect(await createSession(db, settings, { ...base, kind: "manual", idempotencyKey: "y" })).not.toBeNull();
+    // The reporter has no team and keeps writing.
+    expect(
+      await createSession(db, settings, { ...base, teamId: null, kind: "reporter_recap", idempotencyKey: "z" }),
+    ).not.toBeNull();
   });
 });

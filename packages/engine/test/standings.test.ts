@@ -350,6 +350,18 @@ describe("seedPlayoffs (§3.7)", () => {
   });
 });
 
+describe("seedPlayoffs — only after the regular season (§3.7, §9.1)", () => {
+  it("refuses while a regular-season matchup is not final, and eliminates nobody", async () => {
+    const ids = await setup();
+    await seedDeterminedStandings(ids);
+    await addMatchup({ week: 2, home: ids[0]!, away: ids[1]!, homePoints: 10, awayPoints: 5, final: false });
+    const res = await seedPlayoffs(db, clock);
+    expect(res).toMatchObject({ ok: false, error: "bad_status" });
+    expect((await db.select().from(teams)).some((t) => t.eliminated)).toBe(false);
+    expect(await db.select().from(matchups).where(eq(matchups.isPlayoff, true))).toHaveLength(0);
+  });
+});
+
 describe("advancePlayoffs (§3.7)", () => {
   async function bracket(): Promise<number[]> {
     const ids = await setup();
@@ -456,6 +468,25 @@ describe("advancePlayoffs (§3.7)", () => {
     if (!after.ok) return;
     expect(after.value.created).toBe(0);
     expect(await playoffWeek(18)).toHaveLength(0);
+    // The final's loser (seed 6) has no matchup left: eliminated. The champion is not.
+    const end = await db.select().from(teams);
+    expect(end.find((t) => t.id === ids[5]!)!.eliminated).toBe(true);
+    expect(end.find((t) => t.id === ids[1]!)!.eliminated).toBe(false);
+  });
+
+  it("does not eliminate the final's loser before the final is played", async () => {
+    await bracket();
+    const week15 = await playoffWeek(15);
+    await finalizeMatchup(week15[0]!.id, 90, 120);
+    await finalizeMatchup(week15[1]!.id, 130, 100);
+    await advancePlayoffs(db, clock, 15);
+    for (const m of await playoffWeek(16)) await finalizeMatchup(m.id, 150, 90);
+    await advancePlayoffs(db, clock, 16);
+    const res = await advancePlayoffs(db, clock, 17);
+    expect(res.ok).toBe(false);
+    const finalists = (await playoffWeek(17)).flatMap((m) => [m.homeTeamId, m.awayTeamId]);
+    const rows = await db.select().from(teams);
+    for (const id of finalists) expect(rows.find((t) => t.id === id)!.eliminated).toBe(false);
   });
 
   it("keeps playoff results out of the regular-season standings", async () => {

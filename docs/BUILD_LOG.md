@@ -8054,3 +8054,96 @@ closing-step path, which is model behaviour and not a bug. One Vercel
 runtime error in 7 days: a single benign `MessageAlreadyProcessedError` on
 `/.well-known/workflow/v1/flow` (12-09 12:05, seen before). Production is serving.
 The docs-only deploys since then were cancelled by the ignore step.
+
+## 2026-12-12 — Playoffs: eliminated teams stop, bracket page, clinch marks
+
+Asked by the commissioner: cut the cost of the rest of the season by turning
+off the agents that are out of the playoffs, but only once the regular season
+is over; add a playoff bracket view and clinch marks on the standings.
+
+**Sessions for eliminated teams.** §9.1 already said eliminated teams get no
+sessions, and the bookings skipped them. Three gaps let some through:
+
+1. `planWeek` booked week-15 lineup checks *before* `seedPlayoffs()` ran, so
+   all twelve teams would have had week-15 lineup checks (and each later round's
+   losers their next week's checks). Seeding/advancing now runs first.
+2. The queue sweep held a paused team's sessions but did nothing for an
+   eliminated team, so check-ins an agent booked for itself before it was
+   knocked out (up to a fortnight out), injury responses and board replies
+   already queued would still run. The sweep now retires them (`skipped`,
+   error `team_eliminated`). The commissioner's `manual` and `smoke` kinds
+   still run.
+3. `createSession` now refuses any other kind for an eliminated team, so no
+   trigger can book one.
+
+The waiver run also fails an eliminated team's pending claims
+(`team_eliminated`). Held like a paused team's, they would have kept the
+player on waivers for the rest of the season.
+
+Timing, as the commissioner asked: `eliminated` is set only by the seeding
+(after week 14 finalizes, Tue 4:00 AM ET) and by playoff losses. Every team
+keeps running through week 14. The Tuesday weekly_review and later sessions
+after the seeding go to the six playoff teams only; each round halves it.
+Reporter sessions are unchanged.
+
+**Clinch marks** (`packages/engine/src/clinch.ts`): top seed, bye, playoff
+place, or out, only when the mark holds in every way the remaining games can
+end. Exact search up to 10 games (3^10 outcomes, about 0.1 s; 3^12 took close
+to a second, too slow for a render), a looser independent bound above that.
+Display only. Checked against production data for week 14: Gridiron Gambit
+has clinched a bye; The Gibbs Sample, The Fourth Dimension and Second Overall
+a playoff place; The Grimm Reapers, Third & Grok and The Gibbs Factor are out;
+five teams are alive.
+
+**`/playoffs`**: projected bracket before the seeding, the real one after,
+live points, champion. Nav link, sitemap, llms.txt, mobile audit list, 30 s
+window. Rendered locally against a copy of the production teams and
+matchups (local Postgres, not a Neon branch), then with `seedPlayoffs` and
+both `advancePlayoffs` rounds run on that copy: projected, seeded with live
+points, and finished with a champion all render correctly.
+
+Review (fresh-context reviewer, same day). No fault in the clinch algorithm:
+it brute-forced 3,077 marks over every outcome and random tiebreak orders
+with no violation; 10 games take 78 ms, 6 take 5 ms. Findings fixed:
+
+1. A team both paused and eliminated kept its waiver claims (held as paused).
+   Now they fail too.
+2. `/admin` "run now" for an eliminated team with a non-manual kind logged
+   and published a `session_run_now` for a session that was never created.
+   Now it says why nothing was queued, and logs nothing.
+3. With the seeding moved first, a throw in it would also have skipped the
+   week's bookings. Now the bookings always run, the failure goes to
+   `/admin/health` (`playoffs`), and the step re-throws so it retries.
+4. `seedPlayoffs()` had no check that the regular season was over; a hand-run
+   `week.plan` for week 15 could have eliminated six teams mid-season. It
+   now refuses while any regular-season matchup is not final.
+5. The final's loser was never marked eliminated, and both finalists could
+   still get board replies and injury sessions after the season. Week 18's
+   plan now eliminates the loser, and `phase = complete` stops every team's
+   sessions (retired as `season_over`); the reporter keeps running.
+
+Tests added for each, plus: `planWeek` at the playoff start (only the six
+qualifiers get lineup checks; nobody is eliminated while a week-14 game is
+open), a clinch check against every outcome and tiebreak order, a tied
+playoff game in the bracket. Not changed: tick metrics count eliminated
+retirements under `expired`, and a failed session of an eliminated team is
+offered to `retry` for up to an hour (each try is refused); both are cheap
+and bounded.
+
+Second review (of the fix commit). Fixed:
+
+1. The final's loser was eliminated with no transaction record, so the
+   public log showed every playoff elimination but that one. Week 18's plan
+   now records `playoff_final_settled` (champion, eliminated), once.
+2. A failed `health` write in `planWeek` would have skipped the bookings.
+   It is now caught; the bookings run and the error is re-thrown.
+
+Tests added: `planWeek` when the seeding throws (bookings run, health holds
+the error, the step rejects), and a full playoff run through week 18 (only
+the champion is left; the record is written once). RUNBOOK has a new
+"If the playoffs did not seed" section, since a refused seeding does not
+retry by itself. Not changed: a re-scored playoff game does not clear
+`eliminated` (earlier rounds had the same limit; `phase = complete` already
+stops sessions), and the `runSessionNow` refusal has no test (it redirects
+before it logs). §3.7 "Week 18 is not used" stays: no game is played in
+week 18, its plan only settles the bracket (§9.1).

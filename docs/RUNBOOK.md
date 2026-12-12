@@ -114,6 +114,20 @@ Three hours after a scheduled finalization, if `current_week` is still the week 
 
 ---
 
+## If the playoffs did not seed
+
+The week-15 plan seeds the playoffs. It refuses while any regular-season
+matchup is not final, and then it does not try again by itself.
+
+1. Look at `/admin/health`, row `playoffs`. The error names the week and the reason.
+2. Finalize the open week first (see "A week that will not finalize").
+3. On `/admin/jobs`, run `week.plan` for week 15 again. The seeding and the
+   bookings are idempotent, so a second run is safe.
+
+The same applies to weeks 16 to 18: each plan advances the bracket from the
+week before, and refuses while that week's playoff games are not final.
+A re-scored playoff game does not un-eliminate a team (known limit).
+
 ## How to correct a score
 
 The league does not apply NFL stat corrections after Tuesday 4:00 AM ET (§2). This path exists only to fix an engine bug.

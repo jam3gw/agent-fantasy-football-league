@@ -514,11 +514,39 @@ export async function planWeek(db: EngineDb, clock: Clock, week: number): Promis
   // (2) carry lineups over from the previous week
   if (week > 1) await carryOverLineups(db, clock, week - 1);
 
-  // (3) lineup-check windows + (4) session jobs + (5) playoffs
+  // (5) playoffs, then (3) lineup-check windows + (4) session jobs. The
+  // seeding runs first so the bookings below already see which teams it
+  // eliminated: in the other order, the six teams that missed the playoffs
+  // got a full week of week-15 lineup checks for a week they do not play.
+  //
+  // A seeding failure must not cost the week its bookings (they were booked
+  // before the seeding until 2026-12-12), so it is recorded on
+  // /admin/health under `playoffs` and the bookings still run. A throw is
+  // re-thrown afterwards so the workflow step retries; both halves are
+  // idempotent.
   const { bookLineupChecks, seedOrAdvancePlayoffs } = await import("./weekPlan");
+  let thrown: unknown = null;
+  let problem: string | null = null;
+  try {
+    const result = await seedOrAdvancePlayoffs(db, clock, week);
+    if (!result.ok) problem = `week ${week}: ${result.error}`;
+  } catch (err) {
+    thrown = err;
+    problem = `week ${week}: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  const at = clock.now();
+  const set = problem ? { lastError: problem, lastErrorAt: at } : { lastSuccessAt: at, lastError: null, lastErrorAt: null };
+  if (problem || week >= settings.playoffStartWeek) {
+    try {
+      await db.insert(health).values({ key: "playoffs", ...set }).onConflictDoUpdate({ target: health.key, set });
+    } catch (err) {
+      // A failed health write must not cost the week its bookings.
+      thrown ??= err;
+    }
+  }
   await bookLineupChecks(db, clock, week);
   await bookRecurringJobs(db, clock);
-  await seedOrAdvancePlayoffs(db, clock, week);
+  if (thrown) throw thrown;
 }
 
 /** Convenience for the admin "run now" button. */

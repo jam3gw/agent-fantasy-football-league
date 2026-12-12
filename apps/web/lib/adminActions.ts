@@ -363,6 +363,16 @@ export async function runSessionNowAction(form: FormData): Promise<void> {
     now: c.now,
     context: { week: settings.currentWeek, ...(objective ? { objective } : {}) },
   });
+  // §9.1: only `manual` and `smoke` run for an eliminated team, or after the
+  // season. Nothing was booked, so nothing is logged or published.
+  if (sessionId === null) {
+    finish(
+      "/admin/teams",
+      `No ${kind} session was queued for ${team.name ?? team.slug}: ${
+        settings.phase === "complete" ? "the season is over" : team.eliminated ? "the team is eliminated" : "it already exists"
+      }. Use a manual session instead.`,
+    );
+  }
   await logAction(c, "session_run_now", { teamId, kind, objective: objective || null, sessionId });
   await publicTransaction(c, "session_run_now", [teamId], { kind, sessionId }, settings.currentWeek);
   finish("/admin/teams", `Queued a ${kind} session for ${team.name ?? team.slug}.`);

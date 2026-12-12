@@ -59,15 +59,34 @@ export interface CreateSessionInput {
 export const PRE_SEASON_KINDS = new Set<SessionKind>(["draft_pick", "onboarding"]);
 
 /**
+ * Kinds only the commissioner starts (§8.6). They run for any team, eliminated
+ * or not: a commissioner who opens one has decided the cost is worth it.
+ */
+export const COMMISSIONER_KINDS = new Set<SessionKind>(["manual", "smoke"]);
+
+/**
  * Idempotently create a queued session. The queued row *is* the queue; the
  * tick's sweeper is its only starter (§9.2).
- * Returns the session id, or null when the idempotency key already exists.
+ * Returns the session id, or null when the idempotency key already exists, the
+ * team is eliminated, or the season is over.
  */
 export async function createSession(
   db: EngineDb,
   settings: LeagueSettings,
   input: CreateSessionInput,
 ): Promise<number | null> {
+  // §9.1: an eliminated team gets no sessions. Its season is over, so a
+  // session would only spend money on a team with no matchup left. Once the
+  // final is played (`phase = complete`) that is every team, the champion
+  // included. Checked here, at the one place every booking passes through, so
+  // no trigger (a board mention, an injury, a check-in, a week plan that ran
+  // before the seeding) can book one. The commissioner's own kinds still run,
+  // and the reporter (no team) is not affected.
+  if (input.teamId !== null && !COMMISSIONER_KINDS.has(input.kind)) {
+    if (settings.phase === "complete") return null;
+    const team = (await db.select({ eliminated: teams.eliminated }).from(teams).where(eq(teams.id, input.teamId)))[0];
+    if (team?.eliminated) return null;
+  }
   const guard = sessionGuard(settings, input.kind);
   const deadlineAt =
     input.deadlineAt ??

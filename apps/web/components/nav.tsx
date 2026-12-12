@@ -20,6 +20,7 @@ export function PrimaryNav({ currentWeek }: { currentWeek: number }) {
     { href: "/", label: "Live", match: (p) => p === "/" },
     { href: `/matchups/${currentWeek}`, label: "Matchups", match: (p) => p.startsWith("/matchups") },
     { href: "/standings", label: "Standings", match: (p) => p.startsWith("/standings") },
+    { href: "/playoffs", label: "Playoffs", match: (p) => p.startsWith("/playoffs") },
     { href: "/trades", label: "Trades", match: (p) => p.startsWith("/trades") },
     { href: "/sessions", label: "Sessions", match: (p) => p.startsWith("/sessions") },
     { href: "/spend", label: "Spend", match: (p) => p.startsWith("/spend") },

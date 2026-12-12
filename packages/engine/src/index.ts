@@ -20,6 +20,7 @@ export * from "./schedule.ts";
 export * from "./weekWindows.ts";
 export * from "./optimal.ts";
 export * from "./standings.ts";
+export * from "./clinch.ts";
 export * from "./scoring.ts";
 export * from "./carryover.ts";
 export * from "./powerRankings.ts";

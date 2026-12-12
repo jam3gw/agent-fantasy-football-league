@@ -11,6 +11,7 @@ import {
   decisionLogs,
   getSettings,
   health,
+  leagueClinches,
   lineupEntries,
   matchups,
   nflGames,
@@ -21,6 +22,7 @@ import {
   sessions,
   teams,
   transactions,
+  type ClinchStatus,
   type StandingsRow,
 } from "@league/engine";
 import { db } from "./db";
@@ -48,6 +50,16 @@ export const settings = cache(async () => {
 
 export async function standings(): Promise<StandingsRow[]> {
   return computeStandings(db());
+}
+
+/** Clinch marks for the standings (§3.7). Display only: they eliminate nobody. */
+export async function clinches(rows?: StandingsRow[]): Promise<Map<number, ClinchStatus>> {
+  return leagueClinches(db(), rows);
+}
+
+/** Every playoff matchup, oldest round first (§3.7). */
+export async function playoffMatchups() {
+  return db().select().from(matchups).where(eq(matchups.isPlayoff, true)).orderBy(matchups.week, matchups.id);
 }
 
 export async function weekMatchups(week: number) {

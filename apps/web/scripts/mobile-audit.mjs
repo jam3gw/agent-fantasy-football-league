@@ -28,7 +28,7 @@ if (!baseArg) {
 const base = baseArg.replace(/\/$/, "");
 const paths = pathArgs.length
   ? pathArgs
-  : ["/", "/standings", "/matchups/1", "/transactions", "/waivers", "/trades",
+  : ["/", "/standings", "/playoffs", "/matchups/1", "/transactions", "/waivers", "/trades",
      "/board", "/draft", "/report", "/benchmark", "/spend", "/about"];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium" });

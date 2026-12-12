@@ -98,15 +98,21 @@ export async function bookLineupChecks(db: EngineDb, clock: Clock, week: number)
  * Seed the playoffs at `playoff_start_week`, or create the next round from the
  * previous one (§9.2 step 5).
  */
-export async function seedOrAdvancePlayoffs(db: EngineDb, clock: Clock, week: number): Promise<void> {
+export async function seedOrAdvancePlayoffs(
+  db: EngineDb,
+  clock: Clock,
+  week: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const settings = await getSettings(db);
+  let result: { ok: true } | { ok: false; error: string; message?: string } = { ok: true };
   if (week === settings.playoffStartWeek) {
-    await seedPlayoffs(db, clock);
-    return;
+    result = await seedPlayoffs(db, clock);
+  } else if (week > settings.playoffStartWeek && week <= settings.playoffStartWeek + 3) {
+    // Weeks 16 and 17 create the next round; week 18 (planned after the
+    // final) eliminates the final's loser.
+    result = await advancePlayoffs(db, clock, week - 1);
   }
-  if (week > settings.playoffStartWeek && week <= settings.playoffStartWeek + 2) {
-    await advancePlayoffs(db, clock, week - 1);
-  }
+  return result.ok ? { ok: true } : { ok: false, error: result.message ?? result.error };
 }
 
 /** Teams that roster a player on any of the given NFL teams (helper for tests). */
