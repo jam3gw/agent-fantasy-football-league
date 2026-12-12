@@ -16,6 +16,7 @@ const WINDOWS: Record<string, number | false> = {
   "matchups/[week]/page.tsx": 30,
   "draft/page.tsx": false,
   "standings/page.tsx": 300,
+  "playoffs/page.tsx": 30,
   "board/page.tsx": 300,
   "waivers/page.tsx": 300,
   "trades/page.tsx": 300,

@@ -514,11 +514,14 @@ export async function planWeek(db: EngineDb, clock: Clock, week: number): Promis
   // (2) carry lineups over from the previous week
   if (week > 1) await carryOverLineups(db, clock, week - 1);
 
-  // (3) lineup-check windows + (4) session jobs + (5) playoffs
+  // (5) playoffs, then (3) lineup-check windows + (4) session jobs. The
+  // seeding runs first so the bookings below already see which teams it
+  // eliminated: in the other order, the six teams that missed the playoffs
+  // got a full week of week-15 lineup checks for a week they do not play.
   const { bookLineupChecks, seedOrAdvancePlayoffs } = await import("./weekPlan");
+  await seedOrAdvancePlayoffs(db, clock, week);
   await bookLineupChecks(db, clock, week);
   await bookRecurringJobs(db, clock);
-  await seedOrAdvancePlayoffs(db, clock, week);
 }
 
 /** Convenience for the admin "run now" button. */

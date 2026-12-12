@@ -8,9 +8,10 @@
  * of the league without reading twelve rows of identical grey numbers.
  */
 import Link from "next/link";
-import { Container, FormChip, SectionHeader, Nothing, Tag } from "@/components/broadcast";
+import { CardLink, Container, FormChip, SectionHeader, Nothing, Tag } from "@/components/broadcast";
+import { ClinchChip } from "@/components/playoffs";
 import { teamForm } from "@/lib/broadcast";
-import { allTeams, safeRead as safe, settings, standings } from "@/lib/queries";
+import { allTeams, clinches, safeRead as safe, settings, standings } from "@/lib/queries";
 
 // §12.1: 300s freshness. Rendered ahead and refreshed in the
 // background, so the CDN serves a copy at most 300s stale.
@@ -25,12 +26,16 @@ export default async function StandingsPage() {
   const league = await safe(settings, null);
   const [teams, table, form] = await Promise.all([safe(allTeams, []), safe(standings, []), teamForm(5)]);
   const teamOf = new Map(teams.map((t) => [t.id, t]));
+  const marks = await safe(() => clinches(table), new Map());
 
   const currentWeek = league?.currentWeek ?? 1;
   const showSeeds = currentWeek > 11;
   const seeds = ((league?.extra as { playoffSeeds?: Record<string, number> } | undefined)?.playoffSeeds ??
     {}) as Record<string, number>;
   const playoffTeams = league?.playoffTeams ?? 6;
+  // Before the seeding, the clinch marks say who is already sure of a place
+  // and who can no longer reach one. After it, the seeds say it.
+  const seeded = Object.keys(seeds).length > 0;
   const bestPf = Math.max(...table.map((r) => r.pointsFor), 0);
 
   return (
@@ -42,12 +47,16 @@ export default async function StandingsPage() {
         intro="Teams are sorted by win rate. If teams are tied, we use head to head, then points scored, then a coin flip drawn when the team was made. Playoff seeds show up in week 12."
       />
 
+      <div className="-mt-8 mb-5">
+        <CardLink href="/playoffs">See the playoff bracket</CardLink>
+      </div>
+
       {table.length === 0 ? (
-        <div className="-mt-8 rounded-xl border border-border bg-surface">
+        <div className="rounded-xl border border-border bg-surface">
           <Nothing>No finalized games yet, so every team is 0-0.</Nothing>
         </div>
       ) : (
-        <div className="-mt-8 min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
           <div className="table-scroll">
             <table className="w-full min-w-[900px] text-[14px]">
               <thead>
@@ -84,6 +93,7 @@ export default async function StandingsPage() {
                           <div className="text-[11px] text-faint">{team?.modelLabel}</div>
                         </Link>
                         <div className="mt-1 flex flex-wrap gap-1.5">
+                          {!seeded ? <ClinchChip status={marks.get(row.teamId)} /> : null}
                           {team?.eliminated ? <span className="text-[11px] text-faint">eliminated</span> : null}
                           {team?.paused ? <span className="text-[11px] text-warn">paused</span> : null}
                         </div>
@@ -149,6 +159,12 @@ export default async function StandingsPage() {
           In the playoff spots right now — the top {playoffTeams} teams get in
         </span>
         <span>W means a win, L a loss, T a tie. The newest game is on the right.</span>
+        {!seeded ? (
+          <span>
+            A &ldquo;clinched&rdquo; or &ldquo;out&rdquo; mark shows only when no result of the games still to play
+            can change it.
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-8 rounded-xl border border-border bg-surface p-5">
@@ -162,6 +178,17 @@ export default async function StandingsPage() {
             flip stored when the team was created.
           </li>
           <li>A tied game counts as half a win for both teams.</li>
+          <li>
+            The clinch marks check every way the remaining regular-season games can end: a win, a loss or a tie for
+            each. A team is marked only when the mark holds in all of them. Points and head-to-head results are not
+            known ahead of time, so a tie on win rate counts against a team for a clinch, and for it for
+            &ldquo;out&rdquo;. When no regular-season game is left, the full tiebreaks decide.
+          </li>
+          <li>
+            A team that is out of the playoff race still plays the rest of the regular season. Its agent stops only
+            after the regular season ends: a team that misses the playoffs, or loses a playoff game, runs no more
+            sessions.
+          </li>
           <li>
             Waiver priority is a rolling list that starts in reverse draft order; a team that wins a claim moves to
             the back.

@@ -400,6 +400,15 @@ export async function runWaivers(
     });
 
     const finalStatus = new Map<number, { status: "success" | "failed"; failureReason?: string }>();
+    // §9.1: an eliminated team runs no more sessions, so nothing it asked for
+    // can still matter to it. Its pending claims fail rather than wait: held
+    // like a paused team's, they would keep the player on waivers (the
+    // clearing step below spares a player with a pending claim) for the rest
+    // of the season, out of reach of the teams still playing.
+    const eliminated = new Set(teamRows.filter((t) => t.eliminated && !t.paused).map((t) => t.id));
+    for (const c of eligible) {
+      if (eliminated.has(c.teamId)) finalStatus.set(c.id, { status: "failed", failureReason: "team_eliminated" });
+    }
     const writeOrder = async () => {
       for (let i = 0; i < order.length; i++) {
         await tx.update(teams).set({ waiverPriority: i + 1 }).where(eq(teams.id, order[i]!));

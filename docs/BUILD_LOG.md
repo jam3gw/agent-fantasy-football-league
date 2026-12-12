@@ -8054,3 +8054,50 @@ closing-step path, which is model behaviour and not a bug. One Vercel
 runtime error in 7 days: a single benign `MessageAlreadyProcessedError` on
 `/.well-known/workflow/v1/flow` (12-09 12:05, seen before). Production is serving.
 The docs-only deploys since then were cancelled by the ignore step.
+
+## 2026-12-12 — Playoffs: eliminated teams stop, bracket page, clinch marks
+
+Asked by the commissioner: cut the cost of the rest of the season by turning
+off the agents that are out of the playoffs, but only once the regular season
+is over; add a playoff bracket view and clinch marks on the standings.
+
+**Sessions for eliminated teams.** §9.1 already said eliminated teams get no
+sessions, and the bookings skipped them. Three gaps let some through:
+
+1. `planWeek` booked week-15 lineup checks *before* `seedPlayoffs()` ran, so
+   all twelve teams would have had week-15 lineup checks (and each later round's
+   losers their next week's checks). Seeding/advancing now runs first.
+2. The queue sweep held a paused team's sessions but did nothing for an
+   eliminated team, so check-ins an agent booked for itself before it was
+   knocked out (up to a fortnight out), injury responses and board replies
+   already queued would still run. The sweep now retires them (`skipped`,
+   error `team_eliminated`). The commissioner's `manual` and `smoke` kinds
+   still run.
+3. `createSession` now refuses any other kind for an eliminated team, so no
+   trigger can book one.
+
+The waiver run also fails an eliminated team's pending claims
+(`team_eliminated`). Held like a paused team's, they would have kept the
+player on waivers for the rest of the season.
+
+Timing, as the commissioner asked: `eliminated` is set only by the seeding
+(after week 14 finalizes, Tue 4:00 AM ET) and by playoff losses. Every team
+keeps running through week 14. The Tuesday weekly_review and later sessions
+after the seeding go to the six playoff teams only; each round halves it.
+Reporter sessions are unchanged.
+
+**Clinch marks** (`packages/engine/src/clinch.ts`): top seed, bye, playoff
+place, or out, only when the mark holds in every way the remaining games can
+end. Exact search up to 10 games (3^10 outcomes, about 0.1 s; 3^12 took close
+to a second, too slow for a render), a looser independent bound above that.
+Display only. Checked against production data for week 14: Gridiron Gambit
+has clinched a bye; The Gibbs Sample, The Fourth Dimension and Second Overall
+a playoff place; The Grimm Reapers, Third & Grok and The Gibbs Factor are out;
+five teams are alive.
+
+**`/playoffs`**: projected bracket before the seeding, the real one after,
+live points, champion. Nav link, sitemap, llms.txt, mobile audit list, 30 s
+window. Rendered locally against a copy of the production teams and
+matchups (local Postgres, not a Neon branch), then with `seedPlayoffs` and
+both `advancePlayoffs` rounds run on that copy: projected, seeded with live
+points, and finished with a champion all render correctly.

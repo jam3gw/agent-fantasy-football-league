@@ -743,6 +743,36 @@ describe("runWaivers (§7.2)", () => {
     expect(await db.select().from(rosterEntries)).toHaveLength(0);
   });
 
+  it("an eliminated team's claims fail with team_eliminated, and the next team in line wins (§9.1)", async () => {
+    await seedLeague(db);
+    const ids = await seedTeams(db);
+    const clock = runClock();
+    const p = await makePlayer(db, { playerId: "contested", waiverUntil: PAST_WU, nflTeam: "NO" });
+    const lone = await makePlayer(db, { playerId: "lone", waiverUntil: PAST_WU, nflTeam: "NO" });
+    // ids[0] has the top priority but is out of the playoffs.
+    await submitWaiverClaims(db, clock, ids[0]!, [
+      { addPlayerId: p, priority: 1 },
+      { addPlayerId: lone, priority: 2 },
+    ]);
+    await submitWaiverClaims(db, clock, ids[1]!, [{ addPlayerId: p, priority: 1 }]);
+    await db.update(teams).set({ eliminated: true }).where(eq(teams.id, ids[0]!));
+
+    const r = await runWaivers(db, clock, RUN_AT);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const results = r.value.summary.results;
+    expect(results.filter((x) => x.teamId === ids[0]!)).toHaveLength(2);
+    for (const x of results.filter((x) => x.teamId === ids[0]!)) {
+      expect(x).toMatchObject({ status: "failed", failureReason: "team_eliminated" });
+    }
+    expect(results.find((x) => x.teamId === ids[1]!)).toMatchObject({ status: "success", addPlayerId: p });
+    // The claim is resolved, so the unclaimed player clears to free agency
+    // instead of sitting on waivers behind a team that will never run again.
+    expect(await waiverUntilOf(lone)).toBeNull();
+    const rostered = await db.select().from(rosterEntries);
+    expect(rostered.map((e) => [e.teamId, e.playerId])).toEqual([[ids[1]!, p]]);
+  });
+
   it("clears unclaimed players whose waiver_until has passed, leaving future windows alone", async () => {
     await seedLeague(db);
     await seedTeams(db);
