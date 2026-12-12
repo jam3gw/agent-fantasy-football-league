@@ -283,7 +283,20 @@ export async function advancePlayoffs(
       const m = final[0];
       if (!m || !m.final || m.winnerTeamId === null) return fail("bad_status", `week ${finalWeek} final is not final`);
       const loser = m.winnerTeamId === m.homeTeamId ? m.awayTeamId : m.homeTeamId;
+      const already = (await tx.select({ eliminated: teams.eliminated }).from(teams).where(eq(teams.id, loser)))[0];
+      if (already?.eliminated) return ok({ created: 0 });
       await tx.update(teams).set({ eliminated: true }).where(eq(teams.id, loser));
+      await recordTransaction(tx, {
+        type: "commissioner",
+        week: finalWeek,
+        teamIds: [m.winnerTeamId, loser],
+        payload: {
+          action: "playoff_final_settled",
+          champion: m.winnerTeamId,
+          eliminated: [loser],
+          at: clock.now().toISOString(),
+        },
+      });
       return ok({ created: 0 });
     }
     if (nextWeek > finalWeek) return ok({ created: 0 });

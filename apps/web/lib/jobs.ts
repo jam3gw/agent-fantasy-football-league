@@ -537,7 +537,12 @@ export async function planWeek(db: EngineDb, clock: Clock, week: number): Promis
   const at = clock.now();
   const set = problem ? { lastError: problem, lastErrorAt: at } : { lastSuccessAt: at, lastError: null, lastErrorAt: null };
   if (problem || week >= settings.playoffStartWeek) {
-    await db.insert(health).values({ key: "playoffs", ...set }).onConflictDoUpdate({ target: health.key, set });
+    try {
+      await db.insert(health).values({ key: "playoffs", ...set }).onConflictDoUpdate({ target: health.key, set });
+    } catch (err) {
+      // A failed health write must not cost the week its bookings.
+      thrown ??= err;
+    }
   }
   await bookLineupChecks(db, clock, week);
   await bookRecurringJobs(db, clock);

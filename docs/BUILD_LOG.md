@@ -8129,3 +8129,21 @@ playoff game in the bracket. Not changed: tick metrics count eliminated
 retirements under `expired`, and a failed session of an eliminated team is
 offered to `retry` for up to an hour (each try is refused); both are cheap
 and bounded.
+
+Second review (of the fix commit). Fixed:
+
+1. The final's loser was eliminated with no transaction record, so the
+   public log showed every playoff elimination but that one. Week 18's plan
+   now records `playoff_final_settled` (champion, eliminated), once.
+2. A failed `health` write in `planWeek` would have skipped the bookings.
+   It is now caught; the bookings run and the error is re-thrown.
+
+Tests added: `planWeek` when the seeding throws (bookings run, health holds
+the error, the step rejects), and a full playoff run through week 18 (only
+the champion is left; the record is written once). RUNBOOK has a new
+"If the playoffs did not seed" section, since a refused seeding does not
+retry by itself. Not changed: a re-scored playoff game does not clear
+`eliminated` (earlier rounds had the same limit; `phase = complete` already
+stops sessions), and the `runSessionNow` refusal has no test (it redirects
+before it logs). §3.7 "Week 18 is not used" stays: no game is played in
+week 18, its plan only settles the bracket (§9.1).
