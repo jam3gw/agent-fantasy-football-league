@@ -9,8 +9,10 @@ describe("Contributor pricing tier note", () => {
     expect(modelTierNote("meta/muse-spark-1.2-contributor")).toMatch(/train/);
   });
 
-  it("slot 11 is the one league seat on that tier", () => {
+  // Meta ended the Contributor models on 2026-12-16 and slot 11 moved back to
+  // the standard entry. A default on a retired tier would seed a dead id.
+  it("no league seat defaults to the retired Contributor tier", () => {
     const seats = LEAGUE_MODELS.filter((m) => isContributorTier(m.modelId)).map((m) => m.slot);
-    expect(seats).toEqual([11]);
+    expect(seats).toEqual([]);
   });
 });

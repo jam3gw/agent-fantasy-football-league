@@ -8147,3 +8147,47 @@ retry by itself. Not changed: a re-scored playoff game does not clear
 stops sessions), and the `runSessionNow` refusal has no test (it redirects
 before it logs). §3.7 "Week 18 is not used" stays: no game is played in
 week 18, its plan only settles the bracket (§9.1).
+
+## 2026-12-16 — Team 11: Muse Spark back to the standard tier before Meta ends Contributor
+
+Slot 11 now runs `meta/muse-spark-1.2` (was `meta/muse-spark-1.2-contributor`
+since 2026-09-03). **Reason: the Contributor tier ends.** Vercel emailed the
+commissioner at 01:03 UTC that Meta stops supporting the Muse Spark Contributor
+models on 2026-12-16; the gateway catalog dates it 16:00 UTC (11:00 ET). Jake
+approved the swap. Evidence in `docs/VERIFIED.md` (entry dated today).
+
+Why it could not wait: Five Alarm Spark is the 5 seed, playing Second Overall
+(GPT-5.6 Terra) in the Week 15 first round. Its five Week 15 lineup checks
+were already queued on the old id, and a session runs on its own `model_id`,
+not the team's. Each would have failed after the cutoff.
+
+Production write, 2026-12-16 ~01:50 UTC, one SQL statement (atomic), the same
+rows `swapModelAction` writes: the `teams` update, the five queued sessions
+moved to the new id, `commissioner_actions` row 9 and public `transactions`
+row 1826 (`model_swapped`, `queuedSessions: 5`). Done directly rather than
+through `/admin/teams` because the session has no admin browser login; the
+statement checks the old id first, so it could not apply twice. No delete, no
+migration, so no backup was needed. Verified after commit: no team and no open
+session carries a `-contributor` id.
+
+Code: `LEAGUE_MODELS` slot 11 and `MODEL_PRICE_SEED` back to the standard id
+(a fresh seed must not bring back a dead id); the tier test now asserts that
+no seat defaults to the Contributor tier. `isContributorTier` and
+`modelTierNote` stay, because past sessions still carry the old id.
+
+Competitive effect: none. Same weights, same features, same context, same
+prompt and tools.
+
+Cost effect: list price rises about 12x on input, 21x on output and 75x on
+cache reads. Team 11 spent $0.038 in the last 7 days ($7.47 for the season).
+The same tokens at standard prices with no cache hits come to about $1.20 a
+week, so at most about $3.60 across three playoff weeks. Alarms are not
+affected.
+
+Open point, not done: the site's tier tag and the `/spend` footnote key off
+the team's current model, so they no longer show. Team 11's season total is
+still mostly Contributor-tier spend, so its low `/spend` figure now has no
+note beside it. A note keyed off past sessions would fix that. The
+design-patterns draft also needs a line about this switch in the middle of
+the playoffs.
+
