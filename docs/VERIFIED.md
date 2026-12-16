@@ -2,6 +2,27 @@
 
 Each entry: date, the request made, what came back. Items marked **verify** in SPEC.md land here.
 
+## 2026-12-16 — Muse Spark Contributor tier ends; slot 11 back to standard (§8.1)
+
+Trigger: Vercel email to the commissioner, 2026-12-16 01:03 UTC ("Action
+Required: AI Gateway Model Deprecation"): Meta stops supporting the Muse Spark
+Contributor models on 2026-12-16 and gateway requests to them fail.
+
+Checked through the Vercel AI Gateway model endpoint at 01:47 UTC:
+
+| Gateway ID | Status | `deprecated_at` | $/1M in | $/1M out | Cache read $/1M | Training on data |
+|---|---|---|---|---|---|---|
+| `meta/muse-spark-1.2-contributor` (old) | deprecated | 1797436800000 = 2026-12-16 16:00 UTC (11:00 ET) | 0.10 | 0.20 | 0.002 | yes |
+| `meta/muse-spark-1.2` (new) | live, uptime 100% last 1d | — | 1.25 | 4.25 | 0.15 | no (ZDR) |
+
+Same context (1,048,576), same tags and the same `supported_parameters` on
+both. Production `model_prices` already held a current `catalog_sync` row for
+`meta/muse-spark-1.2` (2026-12-14), so no price row was needed.
+
+Production after the swap: team 11 reads `meta/muse-spark-1.2`; no team and no
+queued or running session carries a `-contributor` id; the five queued
+lineup checks for team 11 carry the new id.
+
 ## 2026-10-18 — Jev live calls through the AI Gateway (§11.1 verify)
 
 Read-only query on production Neon (`odds_runs`, `matchup_odds`, `player_play_odds`) after PR #65 merged on 10-04. No call was made by hand: these are the scheduled `odds.run` jobs.
