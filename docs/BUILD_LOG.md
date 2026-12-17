@@ -8191,3 +8191,21 @@ note beside it. A note keyed off past sessions would fix that. The
 design-patterns draft also needs a line about this switch in the middle of
 the playoffs.
 
+
+## 2026-12-17 — Operational sweep: green
+
+First sweep since 12-10. healthz 200 (tick under a minute old). Tick and
+`sessions.sweep` stamps are fresh, and there are no new `health.last_error`
+rows (latest is still 11-03). `jev`/`odds` last ran 12-13 and `live.poll` ran
+12-15 05:45; they run on game days only. No new failed scheduled_jobs (still
+the 8 from before 10-16), and none are overdue (next `ingest.stats` 13:15 UTC).
+No failed, timed-out or running sessions. 30 queued week-15 `lineup_check`
+sessions for the six playoff teams (earliest due 12-17 23:45 UTC) and 1
+`self_check_in` (team 9, due 12-18 00:50). None are overdue. All 91 sessions
+that ended since the last sweep succeeded, and every one ended by its ending
+tool. The longest was 19.9 min (qwen3.8-max `weekly_review` 13531, 26 tool
+calls). There were no error events, and no session had more than 3 invalid
+tool calls. Slot 11 is on `meta/muse-spark-1.2` after #122. Its first session
+on that model is the 12-19 20:31 UTC lineup check, so the next sweep should
+confirm it ran. Vercel: production `dpl_348b6t7o…` (#122) is READY, with 0
+runtime errors in 7 days.
