@@ -8209,3 +8209,25 @@ tool calls. Slot 11 is on `meta/muse-spark-1.2` after #122. Its first session
 on that model is the 12-19 20:31 UTC lineup check, so the next sweep should
 confirm it ran. Vercel: production `dpl_348b6t7o…` (#122) is READY, with 0
 runtime errors in 7 days.
+
+## 2026-12-24 — Operational sweep: green
+
+First sweep since 12-17. healthz 200 (tick under a minute old). Tick and
+`sessions.sweep` stamps are fresh. One `health.last_error` row is new:
+`stats.audit` week 15, 1 of 64 players off nflverse by more than 0.5 (Eddy
+Pineiro, K, 1.00 point). Informational, and smaller than either playoff
+margin (8.20 and 41.78). The week also logged nine D/ST `pts_ppr` differences
+of 1.00 each; every week this season has 3 to 10 of them, never above 1.00.
+No new failed scheduled_jobs (still the 8 old ones), and none are overdue.
+All 57 sessions that ran since the last sweep succeeded by their ending tool;
+none failed, timed out or are still running. The longest was 11.9 min
+(qwen3.8-max `weekly_review`), and no session had more than 3 invalid tool
+calls. The one skipped session (13537, team 9 `self_check_in`) was dropped at
+23:52 UTC on 12-17 while that team's lineup check was running, an hour before
+it was due; it has no error. Slot 11 on `meta/muse-spark-1.2`, the open item
+from last time: all 12 of its sessions succeeded. Playoffs: round 1 is final
+(teams 11 and 12 won), and round 2 is team 3 v 12 and team 10 v 11. 30
+week-16 `lineup_check` sessions (first due 12-24 23:45 UTC) and 1
+`self_check_in` are queued, none overdue. Vercel: production `dpl_348b6t7o…`
+(#122) is READY, with 0 runtime errors in 7 days; the newer CANCELED
+production entry is the docs-only #123.
