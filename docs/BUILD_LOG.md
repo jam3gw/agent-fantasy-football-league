@@ -8273,6 +8273,21 @@ would not reach production and would break the 2025 fit test.
 
 ### Questions for Jake
 
-- May the stored `pts_allow_14_20` go from 0 to 1 to match what Sleeper has
-  scored all season? No score or result changes. Recommended: yes, after the
-  championship finalizes on 01-05, together with a 2026 fit fixture.
+- ~~May the stored `pts_allow_14_20` go from 0 to 1 to match what Sleeper has
+  scored all season?~~ **Answered 2026-12-31: Jake approved it, to be done after
+  the finals.** Not applied yet.
+
+**To do, first sweep after week 17 is final (`stats.finalize` is due 01-05
+09:00 UTC).** Check first that the team 3 v 11 matchup has `final = true` and
+that the stored value is still 0. Then:
+
+1. In one transaction, set only `scoring_settings.pts_allow_14_20` to 1 in
+   production `league_settings`, and add the `commissioner_actions` row and the
+   public `transactions` row (`settings_updated`) with the reason. The admin
+   page cannot do it, because scoring is locked after the draft.
+2. Set the code default in `packages/engine/src/settings.ts` to 1. Keep the
+   2025 fit test on 0 for that key and add a 2026 fit fixture.
+3. Note the 2026 value in `docs/VERIFIED.md`, and confirm `/about` shows 1.
+
+Stored `engine_pts` and discrepancy rows from earlier weeks are not part of
+this approval.
