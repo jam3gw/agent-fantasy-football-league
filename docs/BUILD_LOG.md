@@ -8231,3 +8231,48 @@ week-16 `lineup_check` sessions (first due 12-24 23:45 UTC) and 1
 `self_check_in` are queued, none overdue. Vercel: production `dpl_348b6t7o…`
 (#122) is READY, with 0 runtime errors in 7 days; the newer CANCELED
 production entry is the docs-only #123.
+
+## 2026-12-31 — Operational sweep: production green, one scoring-settings finding
+
+First sweep since 12-24. healthz 200 on both hosts (tick under a minute old).
+Tick and `sessions.sweep` stamps are fresh, and there are no new
+`health.last_error` rows (latest is still the week 15 `stats.audit` row; the
+week 16 audit found nothing). No new failed scheduled_jobs (still the 8 old
+ones), and none are overdue. All 44 sessions that ran since the last sweep
+succeeded by their ending tool; none failed, timed out or are still running.
+The longest was 7.4 min, no session had more than 4 invalid tool calls, and no
+event repeated 3 or more times within a session. Sessions started at most 5.9
+min after `due_at`. The one skipped session (13928, team 12 `self_check_in`)
+was dropped during that team's injury response, which booked a replacement
+that ran. 10 week-17 `lineup_check` sessions are queued (first due 12-31 23:45
+UTC), none overdue. Vercel: production `dpl_348b6t7o…` (#122) is READY, with 0
+runtime errors in 7 days; newer CANCELED entries are docs-only.
+
+Playoffs: round 2 is final, team 3 beat 12 (141.88 to 96.14) and team 11 beat
+10 (129.90 to 128.06). The championship is team 3 v 11 in week 17, finalizing
+01-05 09:00 UTC. The second semifinal was close, so its 18 starters were
+checked: every `pts_ppr` equals `engine_pts`, and both totals add up.
+
+**Finding: `pts_allow_14_20` is 0 in `scoring_settings`; Sleeper scores it 1 in
+2026.** This explains the D/ST differences of 1.00 that earlier sweeps noted as
+routine. In weeks 1 to 16 every D/ST that allowed 14 to 20 points is off by
+exactly +1.00 (111 of 111), and no other player or D/ST row in the feed
+differs. The value 0 came from the 2025 fit (`docs/VERIFIED.md`, 2026-08-28),
+where it was right. The planned re-check against 2026 data missed the change.
+
+Effect on results: none. Games score from `pts_ppr` (§3.2), and every final
+matchup this season equals the sum of its starters' `pts_ppr`. The nflverse
+fallback does not score D/ST. What is wrong is what we show: `/about` lists
+14-20 points allowed as 0, `engine_pts` on D/ST player pages is 1 low in those
+weeks, and `/admin/health` collects false discrepancies.
+
+Not changed: scoring settings are frozen once the draft starts (§12.2, enforced
+in `saveSettingsAction`'s `structureLocked` check), and an SQL write would go
+around that lock during the championship week. Changing only the code default
+would not reach production and would break the 2025 fit test.
+
+### Questions for Jake
+
+- May the stored `pts_allow_14_20` go from 0 to 1 to match what Sleeper has
+  scored all season? No score or result changes. Recommended: yes, after the
+  championship finalizes on 01-05, together with a 2026 fit fixture.
